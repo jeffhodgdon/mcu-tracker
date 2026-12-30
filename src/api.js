@@ -1469,7 +1469,7 @@ export async function handleSubmitFeedback(request, env, user) {
   }
 
   // Only reached when a row was actually stored.
-  await notifyFeedbackWebhook(env, { type, itemTitle, message, userId: user.user_id });
+  await notifyFeedbackWebhook(env, { type, itemTitle, message });
 
   return privateJson({ ok: true });
 }
@@ -1486,11 +1486,12 @@ const FEEDBACK_WEBHOOK_URL = "https://n8n.kjserver.dev/webhook/mcu-tracker-feedb
  * app's calls apart from anyone else posting to it. FEEDBACK_WEBHOOK_SECRET
  * is a Worker secret (`wrangler secret put FEEDBACK_WEBHOOK_SECRET --env
  * <env>`), not a wrangler.toml var, since the repo is public.
+ *
+ * Carries no user id or email: this copy leaves the app's database, where
+ * "Delete My Data" cannot reach it. The feedback row still records who sent it.
  */
-async function notifyFeedbackWebhook(env, { type, itemTitle, message, userId }) {
+async function notifyFeedbackWebhook(env, { type, itemTitle, message }) {
   try {
-    const userRow = await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first();
-
     const headers = { "content-type": "application/json" };
     if (env.FEEDBACK_WEBHOOK_SECRET) {
       headers["x-webhook-secret"] = env.FEEDBACK_WEBHOOK_SECRET;
@@ -1505,7 +1506,6 @@ async function notifyFeedbackWebhook(env, { type, itemTitle, message, userId }) 
         type,
         item_title: itemTitle ?? "None",
         message,
-        user_email: userRow?.email ?? null,
       }),
     });
     if (!res.ok) {

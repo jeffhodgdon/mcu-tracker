@@ -135,6 +135,11 @@ const BODY = `
       <div class="row" style="margin-top:12px">
         <button type="submit" class="btn-primary">Submit Feedback</button>
       </div>
+      <p class="muted" style="font-size:12px;margin-top:10px;margin-bottom:0">
+        Your message is saved with your account and also sent to the site
+        owner as a notification, without your name or email address. Please
+        leave out personal details.
+      </p>
       <div id="feedback-status" class="stat-note" style="margin-top:8px"></div>
     </form>
   </div>
@@ -146,7 +151,8 @@ const BODY = `
     </div>
     <p class="muted" style="font-size:12px;margin-top:10px;margin-bottom:0">
       Permanently deletes your account and all associated data: watch
-      status, watch list, settings, and feedback. This cannot be undone.
+      status, watch list, settings, and feedback. Feedback notifications
+      already sent to the site owner are not recalled. This cannot be undone.
     </p>
   </div>
 

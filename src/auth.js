@@ -29,6 +29,19 @@ function newSessionId() {
 }
 
 /**
+ * sessions.id holds this hash, never the cookie value itself, so a leaked
+ * database export contains nothing that can be used to sign in. The id is 256
+ * random bits, so a plain unsalted SHA-256 is enough: there is nothing to
+ * guess, unlike a password.
+ */
+async function hashSessionId(id) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Returns the raw id for the cookie; only its hash is stored.
+ *
  * Expiry is computed by SQLite rather than JS so it is written in exactly the
  * same format as created_at, and so comparisons against datetime('now') are
  * apples to apples.
@@ -38,13 +51,13 @@ export async function createSession(env, userId) {
   await env.DB.prepare(
     "INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, datetime('now', ?))"
   )
-    .bind(id, userId, `+${SESSION_TTL_DAYS} days`)
+    .bind(await hashSessionId(id), userId, `+${SESSION_TTL_DAYS} days`)
     .run();
   return id;
 }
 
 export async function deleteSession(env, sessionId) {
-  await env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(sessionId).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(await hashSessionId(sessionId)).run();
 }
 
 /**
@@ -95,12 +108,12 @@ export async function authenticate(request, env) {
   if (!sessionId) return null;
 
   const row = await env.DB.prepare(
-    `SELECT s.id AS session_id, s.user_id, u.email
+    `SELECT s.user_id, u.email
        FROM sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.id = ? AND s.expires_at > datetime('now')`
   )
-    .bind(sessionId)
+    .bind(await hashSessionId(sessionId))
     .first();
 
   return row ?? null;
